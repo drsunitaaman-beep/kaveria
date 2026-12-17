@@ -1,7 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/env";
+import { isSupabaseConfigured, publicEnv } from "@/lib/env";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
+import { welcomeEmail } from "@/lib/email-templates";
 
 /**
  * Email confirmation / magic link handler using token_hash.
@@ -17,8 +19,19 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type && isSupabaseConfigured()) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
     if (!error) {
+      // Welcome email after a successful signup confirmation (not recovery).
+      const email = data.user?.email;
+      if ((type === "email" || type === "signup") && email && isEmailConfigured()) {
+        const name = (data.user?.user_metadata?.full_name as string | undefined) ?? null;
+        after(async () => {
+          await sendEmail({
+            to: email,
+            ...welcomeEmail({ name, appUrl: publicEnv.appUrl }),
+          });
+        });
+      }
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

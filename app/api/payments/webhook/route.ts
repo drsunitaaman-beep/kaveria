@@ -147,6 +147,8 @@ export async function POST(request: NextRequest) {
           current_period_start: new Date().toISOString(),
           current_period_end: event.data.period_end,
           cancel_at_period_end: false,
+          // A new period starts: allow the renewal reminder for it.
+          renewal_reminder_sent_at: null,
         })
         .eq("id", subscription.id);
       if (updateError) throw updateError;
